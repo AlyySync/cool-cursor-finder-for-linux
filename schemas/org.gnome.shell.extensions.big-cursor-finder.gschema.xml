@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.big-cursor-finder"
+          path="/org/gnome/shell/extensions/big-cursor-finder/">
+    <key name="design" type="s">
+      <choices>
+        <choice value="neon"/>
+        <choice value="sonar"/>
+        <choice value="sniper"/>
+        <choice value="hexagon"/>
+        <choice value="supernova"/>
+        <choice value="spotlight"/>
+        <choice value="pulse"/>
+        <choice value="box"/>
+        <choice value="arrows"/>
+        <choice value="highlighter"/>
+        <choice value="ripple"/>
+        <choice value="cycle"/>
+      </choices>
+      <default>'neon'</default>
+      <summary>Finder design</summary>
+      <description>Which animation plays on double-tap Ctrl. "cycle" shows the next design on every double-tap.</description>
+    </key>
+    <key name="show-name" type="b">
+      <default>false</default>
+      <summary>Show design name</summary>
+      <description>Show the design's name next to the cursor while it plays.</description>
+    </key>
+  </schema>
+</schemalist>
