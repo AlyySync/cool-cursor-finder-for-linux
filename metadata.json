@@ -1,0 +1,6 @@
+{
+  "uuid": "big-cursor-finder@ali.local",
+  "name": "Big Cursor Finder",
+  "description": "Double-tap Ctrl to find the pointer: spotlight, neon rings and a lock-on reticle.",
+  "shell-version": ["46"]
+}
