@@ -36,7 +36,7 @@ gnome-shell --version
 **Step 1: Download the extension** into your extensions folder:
 
 ```sh
-git clone https://github.com/AlyySync/big-cursor-finder.git \
+git clone https://github.com/AlyySync/cool-cursor-finder-for-linux.git \
   ~/.local/share/gnome-shell/extensions/big-cursor-finder@ali.local
 ```
 
