@@ -15,6 +15,7 @@
         <choice value="arrows"/>
         <choice value="highlighter"/>
         <choice value="ripple"/>
+        <choice value="kamehameha"/>
         <choice value="cycle"/>
       </choices>
       <default>'neon'</default>

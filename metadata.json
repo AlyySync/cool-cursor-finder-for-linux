@@ -1,7 +1,7 @@
 {
   "uuid": "big-cursor-finder@ali.local",
   "name": "Big Cursor Finder",
-  "description": "Double-tap Ctrl to find your pointer. 11 GPU-drawn designs: Neon Lock-on, Presenter Spotlight, Neon Box, Highlighter Circle and more. Great for Loom and screen recordings.",
+  "description": "Double-tap Ctrl to find your pointer. 12 GPU-drawn designs: Kamehameha, Neon Lock-on, Presenter Spotlight, Neon Box, Highlighter Circle and more. Great for Loom and screen recordings.",
   "shell-version": ["46"],
   "settings-schema": "org.gnome.shell.extensions.big-cursor-finder",
   "url": "https://github.com/AlyySync/cool-cursor-finder-for-linux"

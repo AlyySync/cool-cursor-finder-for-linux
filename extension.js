@@ -1,8 +1,10 @@
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
+import Graphene from 'gi://Graphene';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -18,8 +20,19 @@ uniform vec2 size;
 uniform float t;
 uniform float maxr;
 uniform float aa;
+uniform vec2 src;
+uniform vec3 body;
+uniform float layer;
 
 float ease(float x) { float k = 1.0 - x; return 1.0 - k * k * k; }
+
+float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 q) {
+    vec2 i = floor(q), f = fract(q);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 // antialiased band of half-width hw around distance 0
 float band(float dist, float hw) {
@@ -357,6 +370,149 @@ if (d < 120.0) {
 }
 `;
 
+// Kamehameha: a fighter pops in, charges an energy orb and fires a beam at the cursor.
+// layer 0 is drawn below the fighter sprite (dim + aura), layer 1 above it (orb, beam, impact).
+const KAME_FIRE = 0.52;   // beam leaves the hands
+const KAME_HIT = 0.60;    // beam reaches the cursor
+const KAME_END = 0.84;    // beam starts shrinking
+const KAMEHAMEHA = `
+vec2 p = cogl_tex_coord_in[0].xy * size;
+vec4 c = vec4(0.0);
+float TF = ${KAME_FIRE}, TH = ${KAME_HIT}, TE = ${KAME_END};
+float time = t * 3.4;
+float fade = t < 0.86 ? 1.0 : 1.0 - (t - 0.86) / 0.14;
+float shrink = t < TE ? 1.0 : clamp(1.0 - (t - TE) / 0.13, 0.0, 1.0);
+
+if (layer < 0.5) {
+    // deep blue dim behind everything
+    c = over(c, vec3(0.0, 0.02, 0.08), 0.5 * clamp(t / 0.1, 0.0, 1.0) * fade);
+
+    // flickering ki aura around the fighter
+    vec2 bq = (p - body.xy) / vec2(body.z * 0.8, body.z);
+    float bd = length(bq);
+    if (bd < 1.6) {
+        float ba = atan(bq.y, bq.x);
+        vec2 cs = vec2(cos(ba), sin(ba));
+        float fl = noise(cs * 3.0 + vec2(time * 10.0 - bd * 4.0, 0.0));
+        float rise = noise(cs * 5.0 + vec2(3.0, time * 16.0 + bq.y * 6.0));
+        float edge = 1.0 + 0.3 * fl + 0.25 * rise * (1.0 - smoothstep(-0.8, 0.2, bq.y));
+        float on = clamp(t / 0.12, 0.0, 1.0) * fade;
+        float charge = clamp((t - 0.05) / (TF - 0.05), 0.0, 1.0);
+        float k = on * (0.45 + 0.35 * charge);
+        c = over(c, vec3(0.15, 0.5, 1.0), 0.55 * k * (1.0 - smoothstep(edge * 0.55, edge, bd)));
+        c = over(c, vec3(0.6, 0.9, 1.0), 0.6 * k * (1.0 - smoothstep(0.0, 0.035, abs(bd - edge * 0.82))));
+    }
+} else {
+    float sc = body.z / 250.0;   // beam/orb scale follows the fighter's size
+    float ds = distance(p, src);
+    float charge = ease(clamp((t - 0.05) / (TF - 0.05), 0.0, 1.0));
+    float orbVis = (t < 0.05 ? 0.0 : 1.0) * shrink;
+    float R = sc * (8.0 + 40.0 * charge + (t > TF ? 12.0 : 0.0)) * (0.9 + 0.1 * sin(time * 60.0));
+
+    // ---- charging sparks spiralling into the hands
+    if (t < TF && ds < 260.0) {
+        for (int k = 0; k < 14; k++) {
+            float fk = float(k);
+            float local = fract(time * 1.4 + hash(vec2(fk, 1.3)));
+            float r = 230.0 * (1.0 - local) + R * 0.7;
+            float a = fk * 0.4487989 + local * 3.0;
+            vec2 sp = src + vec2(cos(a), sin(a)) * r;
+            float sd = distance(p, sp);
+            float al = sin(local * 3.14159265) * charge;
+            c = over(c, vec3(0.4, 0.8, 1.0), 0.4 * al * band(sd, 6.0));
+            c = over(c, vec3(1.0), al * band(sd, 2.2));
+        }
+    }
+
+    // ---- electric arcs crackling around the orb
+    if (t > 0.08 && ds < R * 3.2 + 10.0) {
+        float seedT = floor(time * 14.0);
+        for (int k = 0; k < 4; k++) {
+            float fk = float(k);
+            float a = hash(vec2(fk, seedT)) * 6.2831853;
+            vec2 dir = vec2(cos(a), sin(a));
+            vec2 v = p - src;
+            float along = dot(v, dir);
+            float off = dot(v, vec2(-dir.y, dir.x));
+            float jit = (noise(vec2(along * 0.09, fk * 7.0 + seedT)) - 0.5) * 26.0;
+            float inside = step(R * 0.7, along) * step(along, R * (2.0 + hash(vec2(seedT, fk)) * 1.0));
+            float arc = band(off - jit, 1.1) * inside;
+            c = over(c, vec3(0.5, 0.85, 1.0), 0.35 * orbVis * band(off - jit, 4.0) * inside);
+            c = over(c, vec3(1.0), orbVis * arc);
+        }
+    }
+
+    // ---- the energy orb in the hands
+    if (orbVis > 0.0) {
+        float oa = atan(p.y - src.y, p.x - src.x);
+        float sp = noise(vec2(cos(oa), sin(oa)) * 4.0 + vec2(time * 14.0, 0.0));
+        float edge = R * (1.0 + 0.35 * sp * charge);
+        c = over(c, vec3(0.1, 0.45, 1.0), 0.75 * orbVis * exp(-max(ds - edge * 0.6, 0.0) / (edge * 0.6)));
+        c = over(c, vec3(0.5, 0.88, 1.0), orbVis * (1.0 - smoothstep(edge * 0.55, edge, ds)));
+        c = over(c, vec3(1.0), orbVis * (1.0 - smoothstep(R * 0.2, R * 0.6, ds)));
+    }
+
+    // ---- the beam
+    if (t > TF) {
+        float fire = ease(clamp((t - TF) / (TH - TF), 0.0, 1.0));
+        vec2 dv = center - src;
+        float L = max(length(dv), 1.0);
+        vec2 dir = dv / L;
+        vec2 v = p - src;
+        float along = dot(v, dir);
+        float perp = dot(v, vec2(-dir.y, dir.x));
+        float hl = L * fire;
+        float dB = length(vec2(along - clamp(along, 0.0, hl), perp));
+        float W = sc * 46.0 * clamp((t - TF) / 0.03, 0.0, 1.0) * shrink;
+        if (W > 0.01 && dB < W * 7.0 + 40.0) {
+            float wob = noise(vec2(along * 0.03 - time * 25.0, 1.7));
+            float w = W * (0.82 + 0.3 * wob + 0.08 * sin(along * 0.08 - time * 70.0));
+            w *= 1.0 + 0.45 * exp(-abs(along - hl) / 45.0);
+            c = over(c, vec3(0.1, 0.42, 1.0), 0.7 * exp(-max(dB - w, 0.0) / (w * 0.9 + 1.0)));
+            c = over(c, vec3(0.45, 0.85, 1.0), (1.0 - smoothstep(w * 0.72, w, dB)));
+            float streak = noise(vec2(along * 0.025 - time * 45.0, perp * 0.22));
+            c = over(c, vec3(0.85, 0.97, 1.0), 0.5 * streak * (1.0 - smoothstep(w * 0.3, w * 0.9, dB)));
+            c = over(c, vec3(0.95, 1.0, 1.0), (1.0 - smoothstep(w * 0.3, w * 0.5, dB)));
+        }
+    }
+
+    // ---- impact on the cursor
+    if (t > TH) {
+        float q = (t - TH) / (1.0 - TH);
+        float dc = distance(p, center);
+        if (dc < 420.0) {
+            float ac = atan(p.y - center.y, p.x - center.x);
+            float n = noise(vec2(cos(ac), sin(ac)) * 3.5 + vec2(time * 12.0, 0.0));
+            float bE = ((62.0 + 10.0 * sin(time * 50.0)) * shrink + 6.0) * (1.0 + 0.4 * n);
+            c = over(c, vec3(0.2, 0.55, 1.0), 0.8 * fade * exp(-max(dc - bE * 0.5, 0.0) / (bE * 0.7)));
+            c = over(c, vec3(0.7, 0.95, 1.0), fade * (1.0 - smoothstep(bE * 0.6, bE, dc)));
+            c = over(c, vec3(1.0), fade * (1.0 - smoothstep(bE * 0.25, bE * 0.55, dc)));
+            float reach = 300.0 * ease(min(q * 3.0, 1.0));
+            float rays = pow(abs(sin(ac * 7.0 + time * 3.0)), 30.0);
+            c = over(c, vec3(0.8, 0.95, 1.0), 0.6 * rays * shrink * (1.0 - smoothstep(0.0, reach, dc)));
+            for (int i = 0; i < 3; i++) {
+                float local = clamp((q - float(i) * 0.12) / 0.5, 0.0, 1.0);
+                if (local > 0.0 && local < 1.0) {
+                    float r = 30.0 + 300.0 * ease(local);
+                    c = over(c, vec3(0.5, 0.85, 1.0), 0.25 * (1.0 - local) * band(dc - r, 10.0));
+                    c = over(c, vec3(1.0), 0.9 * (1.0 - local) * band(dc - r, 1.6));
+                }
+            }
+            // lock-on ring so the cursor is easy to spot as it all fades
+            if (t > TE) {
+                float f = (t - TE) / (1.0 - TE);
+                float rr = 26.0 + 30.0 * (1.0 - ease(f));
+                c = over(c, vec3(0.4, 0.85, 1.0), 0.3 * (1.0 - f) * band(dc - rr, 7.0));
+                c = over(c, vec3(1.0), 0.95 * (1.0 - f) * band(dc - rr, 1.5));
+            }
+        }
+        // white-blue flash at the moment of impact
+        if (t < TH + 0.06)
+            c = over(c, vec3(0.75, 0.92, 1.0), 0.3 * (1.0 - (t - TH) / 0.06));
+    }
+}
+`;
+
 // All designs. The one shown is picked in the extension's settings (default: neon).
 const STYLES = [
     {id: 'neon', name: 'Neon Lock-on', code: NEON},
@@ -370,7 +526,16 @@ const STYLES = [
     {id: 'arrows', name: 'Neon Arrows', code: ARROWS, ms: 1800},
     {id: 'highlighter', name: 'Highlighter Circle', code: MARKER, ms: 2000},
     {id: 'ripple', name: 'Click Ripple', code: RIPPLE, ms: 900},
+    {id: 'kamehameha', name: 'Kamehameha', code: KAMEHAMEHA, ms: 3400, fighter: true},
 ];
+
+// Fighter sprite frames: 52x52 pixel-art grids. Points are in grid units.
+const GRID = 52;
+const FRAMES = ['goku-idle.svg', 'goku-charge.svg', 'goku-fire.svg'];
+const HAND_CHARGE = [7.5, 32];    // cupped hands at the hip while charging
+const HAND_FIRE = [34, 26.5];     // palms thrust forward when firing
+const BODY = [15, 26];
+const FRAME_CHARGE = 0.1;         // idle -> charge pose
 
 
 function makeEffect(code, i) {
@@ -387,12 +552,17 @@ function makeEffect(code, i) {
             return this._loc[name];
         }
 
-        update(x, y, w, h, t, maxR, aa) {
+        update(x, y, w, h, t, maxR, aa, extra = null) {
             this.set_uniform_float(this._u('center'), 2, [x, y]);
             this.set_uniform_float(this._u('size'), 2, [w, h]);
             this.set_uniform_float(this._u('t'), 1, [t]);
             this.set_uniform_float(this._u('maxr'), 1, [maxR]);
             this.set_uniform_float(this._u('aa'), 1, [aa]);
+            if (extra) {
+                this.set_uniform_float(this._u('src'), 2, extra.src);
+                this.set_uniform_float(this._u('body'), 3, extra.body);
+                this.set_uniform_float(this._u('layer'), 1, [extra.layer]);
+            }
             this.queue_repaint();
         }
     });
@@ -406,6 +576,7 @@ export default class BigCursorFinder extends Extension {
         this._actor = null;
         this._timeline = null;
         this._label = null;
+        this._extra = [];
         this._next = 0;
         this._settings = this.getSettings();
 
@@ -443,6 +614,99 @@ export default class BigCursorFinder extends Extension {
             this._label.destroy();
             this._label = null;
         }
+        for (const a of this._extra ?? [])
+            a.destroy();
+        this._extra = [];
+    }
+
+    // Kamehameha: aura layer, fighter sprite and beam layer.
+    // The fighter always stands at the left edge, centred vertically, facing right.
+    _playFighter(style, idx, sw, sh, maxR, aa) {
+        // whole multiple of the sprite grid so every art pixel stays square and sharp
+        const H = GRID * Math.max(3, Math.round(Math.min(sh * 0.36, 416) / GRID));
+        const u = H / GRID;
+        const gx = Math.round(sw * 0.01);
+        const gy = Math.round(sh / 2 - H / 2);
+        const at = ([px, py]) => [gx + px * u, gy + py * u];
+        const body = [...at(BODY), H * 0.55];
+
+        const mkLayer = () => {
+            const a = new St.Widget({
+                reactive: false, x: 0, y: 0, width: sw, height: sh,
+                style: 'background-color: black;',
+            });
+            const fx = new EFFECTS[idx]();
+            a.add_effect(fx);
+            Main.uiGroup.add_child(a);
+            Main.uiGroup.set_child_above_sibling(a, null);
+            return [a, fx];
+        };
+
+        const [under, fxUnder] = mkLayer();
+        // all three pose frames are loaded up front and shown one at a time
+        const goku = new St.Widget({
+            x: gx, y: gy, width: H, height: H,
+            reactive: false,
+            opacity: 0,
+            pivot_point: new Graphene.Point({x: 0.3, y: 0.9}),
+        });
+        const frames = FRAMES.map((name, i) => {
+            const file = Gio.File.new_for_path(GLib.build_filenamev([this.path, name]));
+            const icon = new St.Icon({
+                gicon: new Gio.FileIcon({file}),
+                icon_size: H, width: H, height: H,
+                visible: i === 0,
+            });
+            goku.add_child(icon);
+            return icon;
+        });
+        goku.set_scale(0.6, 0.6);
+        Main.uiGroup.add_child(goku);
+        Main.uiGroup.set_child_above_sibling(goku, null);
+        goku.ease({
+            opacity: 255, scale_x: 1, scale_y: 1,
+            duration: 280,
+            mode: Clutter.AnimationMode.EASE_OUT_BACK,
+        });
+
+        const [over, fxOver] = mkLayer();
+        this._actor = over;
+        this._extra = [under, goku];
+
+        if (this._settings.get_boolean('show-name')) {
+            this._label = new St.Label({
+                text: `${idx + 1}/${STYLES.length}  ${style.name}`,
+                style: 'color: white; font-size: 15px; font-weight: bold; ' +
+                       'background-color: rgba(0,0,0,0.6); border-radius: 8px; padding: 4px 10px;',
+            });
+            Main.uiGroup.add_child(this._label);
+        }
+
+        const update = t => {
+            const [x, y] = global.get_pointer();
+            // pose: stand -> hands cupped at the hip -> arms thrust forward
+            const pose = t < FRAME_CHARGE ? 0 : t < KAME_FIRE ? 1 : 2;
+            frames.forEach((f, i) => (f.visible = i === pose));
+            const src = at(pose === 2 ? HAND_FIRE : HAND_CHARGE);
+            fxUnder.update(x, y, sw, sh, t, maxR, aa, {src, body, layer: 0});
+            fxOver.update(x, y, sw, sh, t, maxR, aa, {src, body, layer: 1});
+            this._label?.set_position(x + 30, y + 30);
+
+            // recoil and shake while the beam is firing, then fade out
+            if (t > KAME_FIRE && t < KAME_END) {
+                goku.translation_x = -(4 + Math.random() * 4);
+                goku.translation_y = (Math.random() - 0.5) * 4;
+            } else {
+                goku.translation_x = goku.translation_y = 0;
+            }
+            if (t > 0.86) {
+                const o = Math.round(255 * Math.max(0, 1 - (t - 0.86) / 0.14));
+                goku.remove_all_transitions();
+                goku.opacity = o;
+            }
+        };
+        update(0);
+        return update;
     }
 
     _play() {
@@ -453,11 +717,6 @@ export default class BigCursorFinder extends Extension {
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor || 1;
         const aa = 1 / scale;
 
-        const actor = new St.Widget({
-            reactive: false,
-            x: 0, y: 0, width: sw, height: sh,
-            style: 'background-color: black;',
-        });
         const design = this._settings.get_string('design');
         let idx;
         if (design === 'cycle') {
@@ -466,6 +725,22 @@ export default class BigCursorFinder extends Extension {
         } else {
             idx = Math.max(0, STYLES.findIndex(s => s.id === design));
         }
+
+        if (STYLES[idx].fighter) {
+            const step = this._playFighter(STYLES[idx], idx, sw, sh, maxR, aa);
+            const tl = new Clutter.Timeline({actor: this._actor, duration: STYLES[idx].ms});
+            tl.connect('new-frame', () => step(tl.get_progress()));
+            tl.connect('completed', () => this._stop());
+            this._timeline = tl;
+            tl.start();
+            return;
+        }
+
+        const actor = new St.Widget({
+            reactive: false,
+            x: 0, y: 0, width: sw, height: sh,
+            style: 'background-color: black;',
+        });
         const fx = new EFFECTS[idx]();
         actor.add_effect(fx);
         Main.uiGroup.add_child(actor);

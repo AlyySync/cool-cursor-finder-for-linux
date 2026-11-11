@@ -16,6 +16,7 @@ const DESIGNS = [
     ['arrows', 'Neon Arrows'],
     ['highlighter', 'Highlighter Circle'],
     ['ripple', 'Click Ripple'],
+    ['kamehameha', 'Kamehameha (fighter + energy beam)'],
     ['cycle', 'Cycle through all designs'],
 ];
 

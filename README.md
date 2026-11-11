@@ -5,7 +5,7 @@ A GNOME Shell 46 extension: **double-tap Ctrl** and an animation shows you
 
 It's useful when you **record Loom videos, present, or share your screen**:
 double-tap Ctrl to point viewers at a button, field or line of text.
-All 11 designs are drawn by the GPU, so they stay smooth even while recording.
+All 12 designs are drawn by the GPU, so they stay smooth even while recording.
 
 ## The designs
 
@@ -22,6 +22,7 @@ All 11 designs are drawn by the GPU, so they stay smooth even while recording.
 | 9 | Neon Arrows | Four arrows fly in and bounce, pointing at the cursor | Loom: "click here" |
 | 10 | Highlighter Circle | A yellow marker circle is hand-drawn around the cursor | Loom: circling something |
 | 11 | Click Ripple | Soft blue ripples, like a tap indicator | Subtle click emphasis |
+| 12 | Kamehameha | A fighter pops in at the left edge, charges an energy orb and fires a beam at the cursor | Fun / showing off |
 
 You can also choose **Cycle through all designs**, which plays the next one on every double-tap.
 
@@ -76,7 +77,7 @@ another key). The Neon Lock-on animation plays around your cursor.
 *Show design name*. Double-tap Ctrl repeatedly to see each one with its name, then pick your favourite.
 
 Prefer the terminal? Use this command, replacing `spotlight` with any of
-`neon sonar sniper hexagon supernova spotlight pulse box arrows highlighter ripple cycle`:
+`neon sonar sniper hexagon supernova spotlight pulse box arrows highlighter ripple kamehameha cycle`:
 
 ```sh
 gsettings --schemadir ~/.local/share/gnome-shell/extensions/big-cursor-finder@ali.local/schemas \
