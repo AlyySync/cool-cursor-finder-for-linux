@@ -9,22 +9,22 @@ All 12 designs are drawn by the GPU, so they stay smooth even while recording.
 
 ## The designs
 
-| # | Design | What it looks like | Good for |
-|---|--------|--------------------|----------|
-| 1 | **Neon Lock-on** (default) | Screen dims, neon rings collapse onto the cursor and a reticle locks on | Finding the cursor fast |
-| 2 | Radar Sonar | Green radar screen with a sweeping beam and sonar pings | Fun / gaming look |
-| 3 | Sniper HUD | Red crosshair lines slide in from the edges, brackets lock on | Pinpointing a tiny spot |
-| 4 | Golden Hexagon | Three gold hexagons spin and snap shut on the cursor | Fun / stylish look |
-| 5 | Supernova | Rainbow sparks spiral in, then burst into light rays | Fun / celebration |
-| 6 | Presenter Spotlight | Everything dims except a neon circle around the cursor (~2 s) | Loom: "look here" |
-| 7 | Neon Pulse | Cyan and magenta rings keep pulsing out of the cursor | Loom: drawing attention |
-| 8 | Neon Box | Neon corner brackets frame the cursor | Loom: highlighting a button or field |
-| 9 | Neon Arrows | Four arrows fly in and bounce, pointing at the cursor | Loom: "click here" |
-| 10 | Highlighter Circle | A yellow marker circle is hand-drawn around the cursor | Loom: circling something |
-| 11 | Click Ripple | Soft blue ripples, like a tap indicator | Subtle click emphasis |
-| 12 | Kamehameha | A fighter pops in at the left edge, charges an energy orb and fires a beam at the cursor | Fun / showing off |
+| # | Design | Exact name | What it looks like | Good for |
+|---|--------|------------|--------------------|----------|
+| 1 | **Neon Lock-on** (default) | `neon` | Screen dims, neon rings collapse onto the cursor and a reticle locks on | Finding the cursor fast |
+| 2 | Radar Sonar | `sonar` | Green radar screen with a sweeping beam and sonar pings | Fun / gaming look |
+| 3 | Sniper HUD | `sniper` | Red crosshair lines slide in from the edges, brackets lock on | Pinpointing a tiny spot |
+| 4 | Golden Hexagon | `hexagon` | Three gold hexagons spin and snap shut on the cursor | Fun / stylish look |
+| 5 | Supernova | `supernova` | Rainbow sparks spiral in, then burst into light rays | Fun / celebration |
+| 6 | Presenter Spotlight | `spotlight` | Everything dims except a neon circle around the cursor (~2 s) | Loom: "look here" |
+| 7 | Neon Pulse | `pulse` | Cyan and magenta rings keep pulsing out of the cursor | Loom: drawing attention |
+| 8 | Neon Box | `box` | Neon corner brackets frame the cursor | Loom: highlighting a button or field |
+| 9 | Neon Arrows | `arrows` | Four arrows fly in and bounce, pointing at the cursor | Loom: "click here" |
+| 10 | Highlighter Circle | `highlighter` | A yellow marker circle is hand-drawn around the cursor | Loom: circling something |
+| 11 | Click Ripple | `ripple` | Soft blue ripples, like a tap indicator | Subtle click emphasis |
+| 12 | Kamehameha | `kamehameha` | A fighter pops in at the left edge, charges an energy orb and fires a beam at the cursor | Fun / showing off |
 
-You can also choose **Cycle through all designs**, which plays the next one on every double-tap.
+You can also choose **Cycle through all designs** (exact name: `cycle`), which plays the next one on every double-tap.
 
 ## Step-by-step install
 
@@ -76,12 +76,24 @@ another key). The Neon Lock-on animation plays around your cursor.
 **Tip for trying them all:** choose *Cycle through all designs* and turn on
 *Show design name*. Double-tap Ctrl repeatedly to see each one with its name, then pick your favourite.
 
-Prefer the terminal? Use this command, replacing `spotlight` with any of
-`neon sonar sniper hexagon supernova spotlight pulse box arrows highlighter ripple kamehameha cycle`:
+### Change the design from the terminal
+
+Use the design's **exact name** from the table above (all lowercase). For example, to switch to Supernova:
 
 ```sh
 gsettings --schemadir ~/.local/share/gnome-shell/extensions/big-cursor-finder@ali.local/schemas \
-  set org.gnome.shell.extensions.big-cursor-finder design spotlight
+  set org.gnome.shell.extensions.big-cursor-finder design supernova
+```
+
+Replace `supernova` with any of these:
+`neon`, `sonar`, `sniper`, `hexagon`, `supernova`, `spotlight`, `pulse`, `box`, `arrows`,
+`highlighter`, `ripple`, `kamehameha`, `cycle`.
+
+To see which design is active now:
+
+```sh
+gsettings --schemadir ~/.local/share/gnome-shell/extensions/big-cursor-finder@ali.local/schemas \
+  get org.gnome.shell.extensions.big-cursor-finder design
 ```
 
 ## Using it in Loom / screen recordings
