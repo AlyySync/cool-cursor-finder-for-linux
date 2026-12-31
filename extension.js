@@ -5,6 +5,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -601,7 +602,31 @@ export default class BigCursorFinder extends Extension {
         this._settings = null;
     }
 
+    // Fullscreen / screen-covering windows (e.g. a maximized app on a monitor
+    // without a top bar) are sent straight to the display ("direct scanout"),
+    // which skips the shell's overlay. Inhibit that while an effect is playing.
+    _inhibitUnredirect() {
+        if (this._unredirectOff)
+            return;
+        if (typeof Meta.disable_unredirect_for_display === 'function')
+            Meta.disable_unredirect_for_display(global.display);
+        else
+            global.compositor.disable_unredirect();
+        this._unredirectOff = true;
+    }
+
+    _restoreUnredirect() {
+        if (!this._unredirectOff)
+            return;
+        if (typeof Meta.enable_unredirect_for_display === 'function')
+            Meta.enable_unredirect_for_display(global.display);
+        else
+            global.compositor.enable_unredirect();
+        this._unredirectOff = false;
+    }
+
     _stop() {
+        this._restoreUnredirect();
         if (this._timeline) {
             this._timeline.stop();
             this._timeline = null;
@@ -711,6 +736,7 @@ export default class BigCursorFinder extends Extension {
 
     _play() {
         this._stop();
+        this._inhibitUnredirect();
 
         const sw = global.stage.width, sh = global.stage.height;
         const maxR = Math.hypot(sw, sh) * 0.6;
